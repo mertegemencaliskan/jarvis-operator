@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>jarvis-operator — push-to-talk</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;
+        --blue:#1f6feb;--blue-hi:#388bfd;--green:#2da44e;--red:#b62324;--amber:#9e6a03}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);
+       color:var(--text);margin:0;padding:16px;max-width:640px;margin-inline:auto}
+  h1{font-size:1.25rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 16px;font-size:.9rem;line-height:1.4}
+  fieldset{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+  legend{padding:0 6px;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  label{display:block;margin:0 0 10px;font-size:.9rem}
+  label span{display:block;color:var(--muted);font-size:.8rem;margin-bottom:4px}
+  input,select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);
+               background:var(--panel);color:var(--text);font:inherit}
+  input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue-hi);outline-offset:1px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:420px){.row{grid-template-columns:1fr}}
+  .ptt{display:block;width:100%;min-height:88px;border:2px solid var(--blue);border-radius:16px;
+       background:#0c2d5c;color:#fff;font-size:1.05rem;font-weight:600;cursor:pointer;touch-action:none;
+       -webkit-user-select:none;user-select:none}
+  .ptt.recording{background:var(--red);border-color:var(--red)}
+  .ptt:disabled{opacity:.45;cursor:not-allowed}
+  .hint{color:var(--muted);font-size:.85rem;margin:6px 2px 0;text-align:center}
+  .cmd{display:flex;gap:8px;margin-top:12px}
+  .cmd input{flex:1}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:11px 16px;
+         font:inherit;cursor:pointer;min-height:44px}
+  button:hover{background:var(--blue-hi)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.secondary{background:#30363d}
+  button.secondary:hover{background:#444c56}
+  button.danger{background:var(--red)}
+  button.danger:hover{background:#d63931}
+  button.go{background:var(--green)}
+  .preview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;
+           min-height:56px;font-size:.95rem;line-height:1.5;overflow-wrap:anywhere}
+  .preview b{color:var(--blue-hi)}
+  .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:600;
+         background:#30363d;vertical-align:middle}
+  .badge.pending{background:var(--amber);color:#fff}
+  .badge.ok{background:var(--green);color:#fff}
+  .badge.blocked,.badge.rejected{background:var(--red);color:#fff}
+  .badge.preview{background:var(--blue);color:#fff}
+  .badge.unconfigured{background:#444c56;color:#fff}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;
+      overflow:auto;max-height:280px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem}
+  .status{color:var(--muted);font-size:.85rem;min-height:1.2em;margin:8px 0 0}
+  .err{color:#ff9b9b}
+</style>
+</head>
+<body>
+<h1>🛰️ jarvis-operator</h1>
+<p class="sub">Push-to-talk preview. Everything runs on-device and on
+<code>127.0.0.1</code> only. Dry-Run is the default — <b>Drive</b> stays
+blocked until you confirm a pending ticket. Nothing is sent to a cloud
+service.</p>
+
+<fieldset>
+  <legend>Connection</legend>
+  <label><span>Token — <code>JARVIS_OPERATOR_TOKEN</code> (≥ 32 chars)</span>
+    <input id="token" type="password" autocomplete="off" placeholder="paste your token" spellcheck="false">
+  </label>
+  <div class="row">
+    <label><span>Target</span>
+      <select id="target">
+        <option value="auto">Auto (Mac)</option>
+        <option value="mac">Mac</option>
+        <option value="pc">PC</option>
+      </select>
+    </label>
+    <label><span>Mode</span>
+      <select id="mode">
+        <option value="dry_run">Dry-Run</option>
+        <option value="guide">Guide</option>
+        <option value="drive">Drive</option>
+      </select>
+    </label>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Talk</legend>
+  <button id="ptt" class="ptt" aria-pressed="false">Hold to talk</button>
+  <p class="hint" id="ptt-hint">Press and hold, speak, release. On-device only.</p>
+  <label style="margin-top:12px"><span>Command (manual fallback / edit transcript)</span>
+    <input id="cmd" placeholder="open app Safari" autocomplete="off" spellcheck="false">
+  </label>
+  <div class="btns">
+    <button id="btn-preview">Preview</button>
+    <button id="btn-confirm" class="go" disabled>Confirm</button>
+    <button id="btn-deny" class="secondary" disabled>Deny</button>
+    <button id="btn-stop" class="danger">Emergency stop</button>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Live preview</legend>
+  <div class="preview" id="preview">No command yet. Type one, or hold to talk.</div>
+</fieldset>
+
+<fieldset>
+  <legend>Last response</legend>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <pre id="out">ready</pre>
+</fieldset>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fields = { token: $("token"), target: $("target"), mode: $("mode"), cmd: $("cmd") };
+const ptt = $("ptt"), hint = $("ptt-hint"), previewEl = $("preview");
+const statusEl = $("status"), outEl = $("out");
+const btnPreview = $("btn-preview"), btnConfirm = $("btn-confirm"),
+      btnDeny = $("btn-deny"), btnStop = $("btn-stop");
+
+let pendingTicket = null;      // server-issued ticket for a Drive preview
+let pendingCommand = null;     // exact command line behind that ticket
+let recording = false;
+let recognition = null;
+let recognitionSupported = false;
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const MODE_WORD = { dry_run: "dry_run", guide: "guide", drive: "drive" };
+
+function setStatus(msg, isErr = false) {
+  statusEl.textContent = msg;
+  statusEl.classList.toggle("err", isErr);
+}
+function show(payload) { outEl.textContent = JSON.stringify(payload, null, 2); }
+function renderPreview() {
+  const raw = fields.cmd.value.trim();
+  if (!raw) {
+    previewEl.textContent = "No command yet. Type one, or hold to talk.";
+    return;
+  }
+  previewEl.innerHTML =
+    `Command: <b></b><br>Target: <b></b> · Mode: <b></b>` +
+    (pendingTicket ? ` · <span class="badge pending">pending · ticket ${pendingTicket}</span>` : "");
+  const [c, t, m] = previewEl.querySelectorAll("b");
+  c.textContent = raw; t.textContent = fields.target.value; m.textContent = fields.mode.value;
+}
+function setPending(ticket, command) {
+  pendingTicket = ticket || null;
+  pendingCommand = command || null;
+  btnConfirm.disabled = !pendingTicket;
+  btnDeny.disabled = !pendingTicket;
+  renderPreview();
+}
+function clearPending() { setPending(null, null); }
+
+function buildCommand() {
+  // One canonical line; the server parses the --mode= flag from it.
+  // Strip any user-typed --mode= first so the mode selector always wins.
+  const base = fields.cmd.value.trim().replace(/\s*--mode=\S+/g, "");
+  return base ? `${base} --mode=${MODE_WORD[fields.mode.value]}` : "";
+}
+
+async function post(body) {
+  const token = fields.token.value.trim();
+  if (!token) { setStatus("Enter your token first.", true); return null; }
+  let res;
+  try {
+    res = await fetch("/execute", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) { setStatus(`Network error: ${e.message}`, true); return null; }
+  let payload = null;
+  try { payload = await res.json(); } catch { /* non-JSON error body */ }
+  show(payload ?? { http_status: res.status, body: "(unparseable response)" });
+  if (!res.ok && payload?.error) setStatus(payload.error, true);
+  return payload;
+}
+
+async function preview() {
+  const command = buildCommand();
+  if (!command) { setStatus("Enter a command first.", true); return; }
+  clearPending();
+  const target = fields.target.value;
+  setStatus("Sending preview…");
+  const payload = await post({ command, target: fields.target.value });
+  if (!payload) return;
+  if (target !== fields.target.value || command !== buildCommand()) return;
+  if (payload.status === "pending" && payload.ticket) {
+    setPending(payload.ticket, payload.command || command);
+    setStatus(`Drive preview pending — ticket ${payload.ticket}. Confirm or deny.`);
+  } else {
+    clearPending();
+    setStatus(`Preview: ${payload.status}${payload.reason ? " — " + payload.reason : ""}`);
+  }
+}
+
+async function confirmPending() {
+  if (!pendingTicket) return;
+  setStatus(`Confirming ticket ${pendingTicket}…`);
+  const payload = await post({ confirm: pendingTicket });
+  if (!payload) return;
+  const was = pendingTicket; clearPending();
+  setStatus(`Ticket ${was} confirmed: ${payload.status}${payload.reason ? " — " + payload.reason : ""}`);
+}
+async function denyPending() {
+  if (!pendingTicket) return;
+  setStatus(`Denying ticket ${pendingTicket}…`);
+  const payload = await post({ deny: pendingTicket });
+  if (!payload) return;
+  const was = pendingTicket; clearPending();
+  setStatus(`Ticket ${was} denied: ${payload.status}${payload.reason ? " — " + payload.reason : ""}`);
+}
+async function emergencyStop() {
+  clearPending();
+  setStatus("Emergency stop sent…");
+  const payload = await post({ command: "stop" });
+  if (payload) setStatus(`Emergency stop: ${payload.status || "sent"}`);
+}
+
+/* ---- On-device-only SpeechRecognition --------------------------------
+   processLocally must be true; if the browser cannot honour that, or
+   does not support recognition at all, we fail closed: hold-to-talk is
+   disabled and the manual text box remains the only input path. */
+function initRecognition() {
+  if (!SpeechRecognition) {
+    hint.textContent = "Speech recognition is not available in this browser — use the manual command box.";
+    ptt.disabled = true;
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = navigator.language || "en-US";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.maxAlternatives = 1;
+  if ("processLocally" in recognition) recognition.processLocally = true;
+  else {
+    // No way to guarantee on-device processing — refuse voice input.
+    recognition = null;
+    hint.textContent = "Browser cannot guarantee on-device recognition — voice input disabled. Use the manual command box.";
+    ptt.disabled = true;
+    return;
+  }
+  recognitionSupported = true;
+  recognition.onresult = (ev) => {
+    let finalText = "", interim = "";
+    for (const result of ev.results) {
+      if (result.isFinal) finalText += result[0].transcript;
+      else interim += result[0].transcript;
+    }
+    clearPending();
+    fields.cmd.value = (finalText || interim).trim();
+    renderPreview();
+    if (finalText.trim()) { setStatus("Heard: “" + finalText.trim() + "”"); preview(); }
+  };
+  recognition.onerror = (ev) => {
+    stopRecording();
+    setStatus(`Voice error: ${ev.error}. Type the command instead.`, true);
+  };
+  recognition.onend = stopRecording;
+}
+function startRecording() {
+  if (!recognitionSupported || recording) return;
+  try {
+    recognition.start();
+    recording = true;
+    ptt.classList.add("recording");
+    ptt.setAttribute("aria-pressed", "true");
+    ptt.textContent = "Listening… release to send";
+    hint.textContent = "Listening on-device. Release to preview.";
+    setStatus("Listening…");
+  } catch { setStatus("Could not start voice input — use the manual command box.", true); }
+}
+function stopRecording() {
+  if (!recording) return;
+  recording = false;
+  ptt.classList.remove("recording");
+  ptt.setAttribute("aria-pressed", "false");
+  ptt.textContent = "Hold to talk";
+  hint.textContent = "Press and hold, speak, release. On-device only.";
+}
+
+const holdStart = (e) => { e.preventDefault(); startRecording(); };
+const holdEnd = () => { if (recording) { try { recognition.stop(); } catch {} } };
+ptt.addEventListener("pointerdown", holdStart);
+ptt.addEventListener("pointerup", holdEnd);
+ptt.addEventListener("pointercancel", holdEnd);
+ptt.addEventListener("pointerleave", holdEnd);
+ptt.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); startRecording(); } });
+ptt.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") holdEnd(); });
+
+btnPreview.addEventListener("click", preview);
+btnConfirm.addEventListener("click", confirmPending);
+btnDeny.addEventListener("click", denyPending);
+btnStop.addEventListener("click", emergencyStop);
+fields.cmd.addEventListener("input", clearPending);
+fields.mode.addEventListener("change", clearPending);
+fields.target.addEventListener("change", clearPending);
+fields.cmd.addEventListener("keydown", (e) => { if (e.key === "Enter") preview(); });
+
+initRecognition();
+renderPreview();
+</script>
+</body>
+</html>

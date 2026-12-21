@@ -1,0 +1,10 @@
+{
+  "dry_run": true,
+  "default_target": "auto",
+  "pc_url": "http://127.0.0.1:18781",
+  "safety": {
+    "allowed_apps": ["Safari", "Notes", "Calculator"],
+    "allowed_keys": ["enter", "escape", "tab"],
+    "denied_words": ["password", "secret", "token"]
+  }
+}
