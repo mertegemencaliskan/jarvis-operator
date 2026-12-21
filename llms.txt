@@ -1,0 +1,21 @@
+# Jarvis Operator
+
+> Jarvis Operator lets you speak or type a command in a browser, see which computer will handle it, and decide whether to proceed. Try a preview on your Mac with Python alone. MIT licensed.
+
+## Local setup
+
+Use Python 3.10+ on the Mac. Expect a JSON preview with no app launch.
+Run `python3 -m unittest discover -s tests -v` from the repository root.
+
+- Keep `dry_run` true. Use the example directly or make a new ignored config.json without overwriting an existing one.
+- Keep remote_server.py on loopback. Supply JARVIS_OPERATOR_TOKEN through the environment only, with at least 32 random characters. Never log it. Let the owner paste it.
+- Use the manual field when on-device voice is unavailable. Never substitute a cloud recognizer.
+- Every remote Drive action needs a fresh human decision. Do not send confirm, use CLI --confirm or enable a PC tunnel during setup.
+- Stop latches in the server process. A new CLI process cannot reset it. Restart the server only with owner approval.
+- Review windows_node/README_WINDOWS.md before pairing. Use an independent node secret.
+
+## Documentation
+
+- [Quickstart](https://github.com/mertegemencaliskan/jarvis-operator#manual-quickstart)
+- [Agent instructions](https://github.com/mertegemencaliskan/jarvis-operator/blob/main/AGENTS.md)
+- [Tests](https://github.com/mertegemencaliskan/jarvis-operator/tree/main/tests)

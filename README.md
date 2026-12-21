@@ -1,35 +1,97 @@
-# jarvis-operator
+<p align="center">
+  <img src="docs/hero.png" width="100%" alt="Jarvis Operator · Browser remote for Mac and Windows">
+</p>
 
-A safe, grammar-bounded computer-use operator — a public reference
-edition. Commands are parsed against a tiny verb/target grammar,
-checked against an allowlist, and previewed first. Drive mode never
-executes on the first request: the server returns a `pending` ticket,
-and a human confirms or denies it. Dry-Run is the default, and an
-emergency stop latches until reset.
+<p align="center">
+  <a href="https://github.com/mertegemencaliskan/jarvis-operator/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mertegemencaliskan/jarvis-operator?color=4c8dff"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%2B%20Windows-black">
+  <a href="tests/"><img alt="Tests" src="https://img.shields.io/badge/tests-12%20passing-238636"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-> Reference blueprint, not a turnkey desktop agent. The server is
-> loopback-only and token-guarded; you own the allowlist and the
-> confirmation decision. The browser stores the token only in the current page.
+**Jarvis Operator** lets you speak or type a command in a browser, see which computer will handle it, and decide whether to proceed. Try a preview on your Mac with Python alone.
 
-## Quickstart
+- **Choose a target.** Auto defaults to Mac. Add a Windows 10/11 receiver over a private tunnel for PC commands.
+- **See each step.** The parser yields one command per complete line. A direct command needs no language model.
+- **Keep the last word.** Confirm or deny a remote Drive ticket within 30 seconds. Emergency stop blocks further actions until restart.
+- **Know the limits.** This reference edition can launch Safari or Notes on Mac and Calculator on Windows. Dry-Run is on by default.
+
+## Install
+
+### Ask your AI agent
+
+```text
+Set up a local checkout of https://github.com/mertegemencaliskan/jarvis-operator on this Mac.
+Follow AGENTS.md and run python3 -m unittest discover -s tests -v after checking prerequisites.
+Keep dry_run enabled and use config.example.json for a Guide preview of open app Safari.
+Show me the parsed command, target and test results. Leave Drive, networking and
+voice permissions unchanged. Never print a token.
+```
+
+### Manual quickstart
+
+Use Python 3.10+ on the Mac. Expect a JSON preview with no app launch.
 
 ```bash
-cp config.example.json config.json
-# edit config.json: keep "dry_run": true, keep secrets in environment variables
-
+git clone https://github.com/mertegemencaliskan/jarvis-operator.git
+cd jarvis-operator
 python3 -m unittest discover -s tests -v
+python3 jarvis_operator.py --config config.example.json "open app Safari --mode=guide"
+```
 
-# Server: serves the web UI on http://127.0.0.1:18780 (GET /) and the API.
-# The token must be at least 32 characters.
+To try the remote, run these commands in the same directory. Open
+[the local page](http://127.0.0.1:18780), paste the token, then clear the clipboard.
+Stop the server with Control-C and unset the token when finished.
+
+```bash
 export JARVIS_OPERATOR_TOKEN="$(openssl rand -hex 32)"
 printf %s "$JARVIS_OPERATOR_TOKEN" | pbcopy
 python3 remote_server.py
-# then open http://127.0.0.1:18780 in a browser
-
-# CLI: quote the entire command as one argument.
-python3 jarvis_operator.py --config config.json "open app Safari --mode=guide"
-python3 jarvis_operator.py --config config.json "screenshot --mode=dry_run"
 ```
+
+## A closer look
+
+### From the phone to the desktop
+
+Choose Mac or PC, select a mode and hold to talk or type. This Playwright capture of
+[the web remote](web/index.html) uses a simulated Safari ticket and screenshot-specific
+colors. The shipped page uses a dark theme.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/remote-ui-dark.png">
+    <img src="docs/remote-ui-light.png" width="360" alt="Mobile remote with a pending Safari launch, Confirm, Deny and Emergency stop">
+  </picture>
+</p>
+
+### Preview or execute
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/modes-dark.png">
+    <img src="docs/modes-light.png" width="100%" alt="Dry-Run and Guide preview only. Remote Drive requires a confirmed ticket.">
+  </picture>
+</p>
+
+Guide shows a text preview. A future overlay could highlight the target while leaving the click to you.
+Even in Drive, the default configuration keeps confirmed actions in preview.
+
+### From grammar to action
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/pipeline-dark.png">
+    <img src="docs/pipeline-light.png" width="100%" alt="Direct commands and streamed lines pass through a safety gate before dispatch.">
+  </picture>
+</p>
+
+The diagram includes **design extensions**. The public parser accepts streamed lines, and
+the server checks one request at a time. Overlapping a planner with those checks, AX/UIA
+drivers and double-Esc or mouse interrupts are integration ideas. Use **Emergency stop** in the remote.
+
+The fast path measured **0.143 ms median** over 1,000 authenticated loopback HTTP previews
+of `open app Safari` using a fresh Python HTTP connection per request on one Mac.
+Phone networking, speech and app launch time are excluded.
 
 ## Stream commands
 
@@ -75,12 +137,12 @@ works. Hold the button to talk; release to preview. Final transcripts
 are previewed, never auto-driven.
 
 On Windows, `windows_node/win_ptt.py` uses the built-in offline
-`System.Speech` recognizer (pythonnet). It prints the transcript and,
+`System.Speech` recognizer (pythonnet). It prints the transcript and
 keeps it in the console. It never executes anything itself.
 
 ## Opt-in Drive scope
 
-Set `dry_run` to false in config.json and restart to allow execution.
+Copy `config.example.json` to `config.json`. Set `dry_run` to false in config.json and restart to allow execution.
 For PC setup see [Windows receiver](windows_node/README_WINDOWS.md).
 For mobile access, serve port 18780 through Tailscale Serve with HTTPS
 and restrict access to your own devices. Paste the generated token into
@@ -103,24 +165,9 @@ Anything else is blocked by the allowlist. Changing the list cannot enable arbit
 - Voice is on-device only, fail-closed. No external realtime provider.
 - Use a separate random secret for the PC tunnel. Never dictate credentials.
 
-## Architecture
+## Parser benchmark
 
-```mermaid
-flowchart LR
-  PTT[Hold-to-talk<br/>on-device SpeechRecognition] --> UI[Web UI<br/>127.0.0.1:18780]
-  UI -->|POST /execute| RS[remote_server.py<br/>bearer token ≥ 32 chars]
-  RS --> G[Grammar]
-  G --> S[SafetyGate: allowlist + pending ticket]
-  S -->|preview| M[Mac driver<br/>Safari / Notes]
-  S -->|confirm| PC[Windows node<br/>Calculator via loopback tunnel]
-  UI -->|deny / stop| RS
-  classDef safe fill:#1f6feb,stroke:#0d1117,color:#fff
-  class S safe
-```
-
-## Benchmarks (measured, reproducible)
-
-Measured on one Apple Silicon laptop, Python 3.13, this commit.
+Measured on one Apple Silicon laptop, Python 3.13, v0.1.0.
 Reproduce with:
 
 ```bash
@@ -147,6 +194,8 @@ print(f'parses={N*len(cmds)} wall={dt:.3f}s per_parse_us={dt/(N*len(cmds))*1e6:.
 These are local smoke measurements of the reference code only — not a
 claim of production readiness, and not a benchmark of any other system.
 
-## License
+## For agents
 
-MIT — see `LICENSE`.
+Read [AGENTS.md](AGENTS.md) for setup and verification or [llms.txt](llms.txt) for a short overview.
+
+[MIT license](LICENSE)
