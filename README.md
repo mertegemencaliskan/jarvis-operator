@@ -6,4 +6,6 @@
 git clone https://github.com/mertegemencaliskan/jarvis-operator.git
 ```
 
-[How it works](docs/DETAILS.md)
+[Phone app](https://github.com/mertegemencaliskan/jarvis-switch/blob/main/docs/DETAILS.md#jarvis-app) · [How it works](docs/DETAILS.md)
+
+[Jarvis](https://github.com/mertegemencaliskan/jarvis-main) · [Switch](https://github.com/mertegemencaliskan/jarvis-switch) · [Watt](https://github.com/mertegemencaliskan/jarvis-watt)
