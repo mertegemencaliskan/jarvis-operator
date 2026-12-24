@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 130" role="img" aria-label="Say it, see it, confirm it" font-family="-apple-system,system-ui,sans-serif">
+<style>.n{font-size:58px;font-weight:700;letter-spacing:-2px}.w{font-size:24px;fill:#7b8680}.a{fill:#d9432a}.b{fill:#16201c}.l{stroke:#8a948e;stroke-width:3;fill:none}@media(prefers-color-scheme:dark){.a{fill:#ff6a4a}.b{fill:#e9eeea}}</style>
+<g text-anchor="start"><text class="n b" x="0" y="66">Say</text><text class="w" x="0" y="106">on your phone</text></g>
+<g text-anchor="middle"><text class="n b" x="360" y="66">See</text><text class="w" x="360" y="106">the preview</text></g>
+<g text-anchor="end"><text class="n a" x="720" y="66">Confirm</text><text class="w" x="720" y="106">then it runs</text></g>
+<path class="l" d="M158 46h44m-12-10 12 10-12 10"/>
+<path class="l" d="M434 46h44m-12-10 12 10-12 10"/>
+</svg>
