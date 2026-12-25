@@ -179,7 +179,7 @@ async function post(body) {
   let payload = null;
   try { payload = await res.json(); } catch { /* non-JSON error body */ }
   show(payload ?? { http_status: res.status, body: "(unparseable response)" });
-  if (!res.ok && payload?.error) setStatus(payload.error, true);
+  if (!res.ok) { setStatus(payload?.error || `HTTP ${res.status}`, true); return null; }
   return payload;
 }
 

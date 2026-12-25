@@ -13,8 +13,11 @@ from typing import Iterable, Iterator, Optional
 VERBS = ("open", "click", "type", "scroll", "press", "screenshot", "stop")
 TARGETS = ("app", "window", "point", "text")
 MODES = ("dry_run", "guide", "drive")
+_VERBS = frozenset(VERBS)
+_TARGETS = frozenset(TARGETS)
+_MODES = frozenset(MODES)
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Command:
     verb: str
     target: Optional[str] = None
@@ -33,6 +36,8 @@ class GrammarError(ValueError):
 
 
 def _split(line: str) -> list[str]:
+    if '"' not in line and "'" not in line:
+        return line.split()
     parts, buf, quote = [], "", None
     for ch in line:
         if quote:
@@ -40,7 +45,7 @@ def _split(line: str) -> list[str]:
                 quote = None
             else:
                 buf += ch
-        elif ch in "\"'":
+        elif ch == '"' or (ch == "'" and not buf):
             quote = ch
         elif ch.isspace():
             if buf:
@@ -62,15 +67,14 @@ def parse(line: str) -> Command:
     if not tokens:
         raise GrammarError("empty command")
     verb = tokens[0].lower()
-    if verb not in VERBS:
+    if verb not in _VERBS:
         raise GrammarError(f"unknown verb: {verb!r}")
     mode = "dry_run"
     args: list[str] = []
     for tok in tokens[1:]:
-        low = tok.lower()
-        if low.startswith("--mode="):
-            mode = low.split("=", 1)[1]
-            if mode not in MODES:
+        if tok[:2] == "--" and tok[:7].lower() == "--mode=":
+            mode = tok[7:].lower()
+            if mode not in _MODES:
                 raise GrammarError(f"unknown mode: {mode!r}")
         else:
             args.append(tok)
@@ -85,7 +89,7 @@ def parse(line: str) -> Command:
     if not args:
         raise GrammarError(f"{verb} requires a target")
     target = args[0].lower()
-    if target not in TARGETS:
+    if target not in _TARGETS:
         raise GrammarError(f"unknown target: {target!r}")
     value = " ".join(args[1:]) if len(args) > 1 else None
     if verb in ("open", "click", "scroll") and not value:

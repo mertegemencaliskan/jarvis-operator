@@ -3,13 +3,21 @@ local HTTP call. No network access happens unless a URL + token are set."""
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 from .grammar import Command
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
 
 class RemotePcDriver:
     def __init__(self, url: str = "", token: str = ""):
         self.url = url.rstrip("/")
         self.token = token
+        self._client = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
 
     @property
     def configured(self) -> bool:
@@ -25,9 +33,8 @@ class RemotePcDriver:
             data=json.dumps(cmd.to_dict()).encode(),
             headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
             method="POST")
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, *args):
-                return None
-        client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
-        with client.open(req, timeout=4) as resp:  # noqa: S310 - operator-configured URL
-            return json.loads(resp.read().decode() or "{}")
+        try:
+            with self._client.open(req, timeout=4) as resp:  # noqa: S310 - operator-configured URL
+                return json.loads(resp.read().decode() or "{}")
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            return {"status": "error", "driver": "pc", "reason": str(exc), "command": cmd.to_dict()}
